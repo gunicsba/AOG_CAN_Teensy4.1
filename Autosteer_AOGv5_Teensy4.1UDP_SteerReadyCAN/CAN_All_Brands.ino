@@ -30,6 +30,9 @@ if (Brand == 1){
   V_Bus.setFIFOFilter(2, 0x18EF1CFC, EXT);  //Mccormick Engage Message
   V_Bus.setFIFOFilter(3, 0x18EF1C00, EXT);  //MF Engage Message
   V_Bus.setFIFOFilter(4, 0x18FF8306, EXT);  //Mccormick Joystick
+  V_Bus.setFIFOFilter(5, 0x0CACFFF0, EXT);  //Valtra new wheel angle
+  V_Bus.setFIFOFilter(6, 0x0CACFFC8, EXT);  //Valtra new wheel angle
+  V_Bus.setFIFOFilter(7, 0x0CACFFC9, EXT);  //Valtra new wheel angle
   CANBUS_ModuleID = 0x1C;
   }  
 if (Brand == 2){
@@ -177,17 +180,26 @@ if (Brand == 0){
 }
 else if (Brand == 1){
     VBusSendData.id = 0x0CAD131C;
+    VBusSendData.id = 0x0CAD001E;
+//                      0x0CAC1C13
+//                      0x0CACFFF0
     VBusSendData.flags.extended = true;
     VBusSendData.len = 8;
     VBusSendData.buf[0] = lowByte(setCurve);
     VBusSendData.buf[1] = highByte(setCurve);
     if (intendToSteer == 1 || steeringValveReady == 0x40 || steeringValveReady == 0x10) VBusSendData.buf[2] = 253;
     else VBusSendData.buf[2] = 252;
-    VBusSendData.buf[3] = 0;
-    VBusSendData.buf[4] = 0;
-    VBusSendData.buf[5] = 0;
-    VBusSendData.buf[6] = 0;
-    VBusSendData.buf[7] = 0;
+    intendToSteer = 1;
+    VBusSendData.buf[2] = intendToSteer ? 0xFD : 0xFC;
+Serial.print("Steering: ");
+Serial.print(intendToSteer);
+Serial.print("  ");
+Serial.println(setCurve);
+    VBusSendData.buf[3] = 255;
+    VBusSendData.buf[4] = 255;
+    VBusSendData.buf[5] = 255;
+    VBusSendData.buf[6] = 255;
+    VBusSendData.buf[7] = 255;
     V_Bus.write(VBusSendData);
 }
 else if (Brand == 2){
@@ -393,6 +405,15 @@ void VBus_Receive()
                 steeringValveReady = (VBusReceiveData.buf[2]); 
             } 
   
+              //**Current Wheel Angle & Valve State**
+            if (VBusReceiveData.id == 0x0CACFFF0 || 
+                VBusReceiveData.id == 0x0CACFFC8 || 
+                VBusReceiveData.id == 0x0CACFFC9)
+            {        
+                estCurve = ((VBusReceiveData.buf[1] << 8) + VBusReceiveData.buf[0]);  // CAN Buf[1]*256 + CAN Buf[0] = CAN Est Curve 
+                steeringValveReady = (VBusReceiveData.buf[2]); 
+            } 
+
             //**Engage Message**
             if (VBusReceiveData.id == 0x18EF1C32)
             {
