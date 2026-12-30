@@ -49,7 +49,7 @@
 
 //----------------------------------------------------------
 
-String inoVersion = ("\r\nAgOpenGPS Tony UDP CANBUS Ver 30.12.2026 web, ISO-Bus hub");
+String inoVersion = ("\r\nAgOpenGPS Tony UDP CANBUS Ver 30.12.2026b web, ISO-Bus hub, steer monitor");
 
   ////////////////// User Settings /////////////////////////  
 
@@ -746,7 +746,7 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
 
         //-------CAN Set Curve ---------------
 
-        if (!pvedWebQuiet) VBus_Send();   //Paused while the PVED tab session asks for it (zPved.ino)
+        if (!pvedWebQuiet) { VBus_Send(); steerMonSent(); }   //Paused while the PVED tab session asks for it (zPved.ino)
 
         //-------CAN Hitch Control--------------- 
     
@@ -770,6 +770,7 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
       VBus_Receive();
       ISO_Receive();
       canHubLoop();
+      steerMonLoop();
       K_Receive();
 
     if ((millis()) > relayTime){

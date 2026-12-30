@@ -34,6 +34,7 @@ if (Brand == 1){
 if (Brand == 2){
   V_Bus.setFIFOFilter(0, 0x0CACAA08, EXT);  //CaseIH Curve Data & Valve State Message
   V_Bus.setFIFOFilter(1, 0x18FFBB03, EXT);  //CaseIH Engage Message
+  V_Bus.setFIFOFilter(2, 0x0CAD08AA, EXT);  //Another sender of our steering command, only counted (zSteerMon.ino)
   CANBUS_ModuleID = 0xAA;
   }   
 if (Brand == 3){
@@ -401,6 +402,8 @@ void VBus_Receive()
 {
     CAN_message_t VBusReceiveData;
     if (V_Bus.read(VBusReceiveData)) {
+
+        steerMonRx(VBusReceiveData);   //Steering bus monitor, Status page (zSteerMon.ino)
 
         if (pvedWebOn && pvedWebRx(VBusReceiveData)) return;   //PVED service answers for the web page PVED tab (zPved.ino)
 

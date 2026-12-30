@@ -116,6 +116,7 @@ input[type=text]{font:inherit;font-family:var(--mono);padding:6px 8px;border:1px
   <dt>Set point</dt><dd id="sSet">–</dd>
   <dt>Curve est / set</dt><dd id="sCurve">–</dd>
   <dt>PWM</dt><dd id="sPwm">–</dd>
+  <div class="r hidden" id="sMonR"><dt>Steering bus, last 2 s</dt><dd id="sMon">–</dd></div>
   <dt>Steer switch / work</dt><dd id="sSw">–</dd>
   <dt>CAN engage</dt><dd id="sEngCan">–</dd>
   <div class="r hidden" id="sClaasR"><dt>Claas angle</dt><dd id="sClaas">–</dd></div>
@@ -397,7 +398,11 @@ function render(s){
  else if(s.moving)al.push("The tractor is moving ("+fx(s.kmh,1)+" km/h): the firmware update and the gyro / new install calibrations are locked.");
  if(s.pved&&s.pved.on)al.push("PVED session open: autosteer is blocked"+(s.pved.quiet?" and the steering commands to the valve are paused":"")+". Close it on the PVED tab.");
  if(s.imu.set&&s.imu.set.noWire)al.push("TM171 does not answer: wire Teensy TX"+s.ports.imu+" (pin "+s.ports.imuTx+") to the TM171 RXD to use its settings and calibration. Roll and heading still work.");
+ const mo=s.mon;
+ if(mo.on&&mo.other>0)al.push("Another controller also sends the steering command 0CAD08AA to the valve ("+fx(mo.other,0)+" per second, "+(mo.otherOn>0?"asking to steer":"saying it does not steer")+"). The valve gets both commands: disconnect the other controller from the steering bus before steering with AgOpenGPS.");
  renderAlerts(al);
+ vis("sMonR",mo.on);
+ if(mo.on)set("sMon","curve moved: measured "+(mo.est<0?"no message":mo.est)+", asked "+(mo.set<0?"–":mo.set)+" · our command "+fx(mo.own,0)+"/s, longest gap "+mo.gap+" ms · other sender "+(mo.other>0?fx(mo.other,0)+"/s, curve "+mo.otherCurve:"none")+" · valve state changes "+mo.valve);
  const st=s.steer;
  set("sBrand",st.brand+" – "+st.brandName);
  pill("sValve",(st.ready?"ready":"not ready")+" ("+st.valve+")",st.ready?"ok":"warn");

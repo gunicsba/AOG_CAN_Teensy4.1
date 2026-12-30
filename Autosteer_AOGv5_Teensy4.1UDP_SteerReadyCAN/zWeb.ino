@@ -412,7 +412,8 @@ static void apiStatus()
     j.bo("quiet", pvedWebQuiet);
     j.close();
 
-    hitchJson(j);                                // work switch from the hitch (zHitch.ino)
+    hitchJson(j);
+    steerMonJson(j);                                // work switch from the hitch (zHitch.ino)
     canHubJson(j);                               // ISO-Bus over TCP (zCanHub.ino)
 
     j.obj("web");
