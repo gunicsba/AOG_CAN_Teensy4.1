@@ -24,7 +24,7 @@ Download the `.hex` from the [releases](https://github.com/gunicsba/AOG_CAN_Teen
 
 One file works for every brand (0-9); the brand is chosen after flashing. The `.hex` files in this folder are older versions without the functions below.
 
-**v2026.12.30 has not been tested on a Teensy or a tractor yet.** Test it standing still first, and be ready to take over the steering.
+**Tested so far (2026-12-30):** steering and the hitch work switch on a New Holland, and the ISO-Bus hub. **Not tested yet with this version:** Claas, and the Massey / Valtra / McCormick / Deutz group. On any tractor, test it standing still first, and be ready to take over the steering.
 
 New in v2026.12.30:
 - [ISO-Bus over TCP](#iso-bus-over-tcp-hub) for up to 3 programs, off by default
