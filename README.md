@@ -26,6 +26,8 @@ One file works for every brand (0-9); the brand is chosen after flashing. The `.
 
 **Tested so far (2026-12-30):** steering and the hitch work switch on a New Holland, and the ISO-Bus hub. **Not tested yet with this version:** Claas, and the Massey / Valtra / McCormick / Deutz group. On any tractor, test it standing still first, and be ready to take over the steering.
 
+New in v2026.12.30b: the *Status* page shows the steering bus of CaseIH / New Holland, and warns if another controller sends the steering command too.
+
 New in v2026.12.30:
 - [ISO-Bus over TCP](#iso-bus-over-tcp-hub) for up to 3 programs, off by default
 - [work switch from the rear hitch](#work-switch-from-the-rear-hitch), also from the tractor's own in-work signal
