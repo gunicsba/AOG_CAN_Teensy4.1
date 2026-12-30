@@ -139,7 +139,8 @@ elapsedMillis tempChecker;
 
 //----Teensy 4.1 CANBus--Start---------------------
 
-#include <FlexCAN_T4.h>
+#include "src/FlexCAN_T4/FlexCAN_T4.h"   //patched copy: AgIsoStack++ transmit order / race fix (src/FlexCAN_T4/README_AOG.md)
+#include "zCanHub.h"                //ISO-Bus over TCP (zCanHub.ino)
 FlexCAN_T4<CAN1, RX_SIZE_256, TX_SIZE_256> K_Bus;    //Tractor / Control Bus
 FlexCAN_T4<CAN2, RX_SIZE_256, TX_SIZE_256> ISO_Bus;  //ISO Bus
 FlexCAN_T4<CAN3, RX_SIZE_256, TX_SIZE_256> V_Bus;    //Steering Valve Bus
@@ -157,8 +158,7 @@ uint32_t Time;                  //Time Arduino has been running
 uint32_t relayTime;             //Time to keep "Button Pressed" from CAN Message
 boolean engageCAN = 0;          //Variable for Engage from CAN
 boolean workCAN = 0;            //Variable for Workswitch from CAN
-uint8_t ISORearHitch = 250;     //Variable for hitch height from ISOBUS (0-250 *0.4 = 0-100%)
-uint8_t KBUSRearHitch = 250;    //Variable for hitch height from KBUS (0-250 *0.4 = 0-100%) - CaseIH tractor bus
+extern bool hitchWork, hitchInWorkMode;   //Work switch from the rear hitch (zHitch.ino)
 boolean Service = 0;            //Variable for Danfoss Service Tool Mode
 boolean ShowCANData = 0;        //Variable for Showing CAN Data
 boolean steerDiagOn = 0;        //Steering diagnostics CSV mode (Claas, SteerDiag page)
@@ -495,7 +495,10 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
       }  
 
       // Socket buffers of 8 KB (the library's are 2 KB) for the web page: 8 sockets x 2 x 8 KB + a 96 KB stack heap, in RAM2
-      Ethernet.setStackHeap(96 * 1024);
+      canHubLoad();
+      hitchLoad();
+      Ethernet.setStackHeap((canHubOn ? 128 : 96) * 1024);
+      if (canHubOn) Ethernet.setSocketNum(12);   //ISO-Bus TCP hub: a listening and a connected socket on each of its 3 ports
       Ethernet.setSocketSize(8 * 1024);
 
       Ethernet.begin(mac,0);          // Start Ethernet with IP 0.0.0.0
@@ -517,6 +520,7 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
       Udp.begin(localPort);
       NtripUdp.begin(NtripPort);
       webSetup();                     //Web page on port 80 (zWeb.ino)
+      canHubSetup();                  //ISO-Bus over TCP (zCanHub.ino)
 
       GPS_setup();
 
@@ -608,7 +612,8 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
           }
   
           workSwitch = digitalRead(WORKSW_PIN);     // read work switch (PCB pin)
-          if (workCAN == 1) workSwitch = 0;         // If CAN workswitch is on, set workSwitch ON
+          hitchLoop();
+          if (workCAN == 1 || hitchWork) workSwitch = 0;   // If CAN workswitch or the hitch is on, set workSwitch ON
       
           //Engage steering via 1 PCB Button or 2 Tablet or 3 CANBUS
 
@@ -764,6 +769,7 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
     //--CAN--Start--
       VBus_Receive();
       ISO_Receive();
+      canHubLoop();
       K_Receive();
 
     if ((millis()) > relayTime){
@@ -1098,7 +1104,7 @@ void udpSteerRecv(int sizeToRead)
 
         static int GPS_5hz = 0;
 
-        if (sendGPStoISOBUS)
+        if (sendGPStoISOBUS && !canHubOn)
         {
             if (GPS_5hz > 4)
             {

@@ -177,6 +177,13 @@ input[type=text]{font:inherit;font-family:var(--mono);padding:6px 8px;border:1px
 </div>
 <div class="row"><button class="act" id="cSave" data-lock="e">Save and restart</button><button class="sec" id="cUndo">Undo changes</button><span id="cMsg" class="note"></span></div>
 <p class="note">The same settings as the serial service tool (S, then 0 – 9, f / F / p / P). They are kept in the EEPROM; the Teensy restarts to take them.</p>
+<div class="card" style="margin-top:12px"><h2>ISO-Bus and hitch</h2>
+ <label class="opt"><input type="checkbox" id="cHub"><span>ISO-Bus over TCP for 3 programs<small>Ports 30000, 30001 and 30002, one program each (CANlink protocol, e.g. AgIsoVirtualTerminal and AOG-TaskController). The Teensy then sends no GPS on the ISO-Bus. No password: anyone on this network can send on the ISO-Bus. The Teensy restarts.</small></span></label>
+ <label class="opt"><input type="checkbox" id="cInWork"><span>Work switch from the tractor's in-work signal<small>Rear hitch status message (PGN 65093). Off (default): AgOpenGPS pressure sensor setting, in work below its value.</small></span></label>
+ <p class="note">Hitch: <span id="sHitch">–</span></p>
+ <p class="note">Hub: <span id="sHub">–</span></p>
+ <div class="row"><button class="act" id="cIsoSave">Save</button><span id="cIsoMsg" class="note"></span></div>
+</div>
 <div class="card hidden" id="cClaas" style="margin-top:12px"><h2>Claas wheel angle</h2>
  <label class="opt"><input type="checkbox" id="cAtan"><span>atan mode: angle = atan(L × curvature)<small>Only once the PVED WAS calibration is real (65080 / 65083 / 65086, 65099 / 65100, 65112). Off (default): angle = (estCurve − 32128 + Zero WAS) / AgOpenGPS counts per degree. Service tool V&lt;mm&gt; / V0.</small></span></label>
  <label class="opt"><span>Vehicle length L<small>Must match PVED parameter 65112.</small></span><span class="pair"><input type="number" id="cLen" min="500" max="10000" step="1"> mm</span></label>
@@ -400,6 +407,9 @@ function render(s){
  set("sSw",(st.steerSw?"on":"off")+" / "+(st.work?"on":"off"));set("sEngCan",st.engageCAN?"pressed":"–");
  vis("sClaasR",st.brand===0);set("sClaas",st.claasLen?"atan, L = "+st.claasLen+" mm":"linear (counts per degree)");
  vis("sDiagR",st.diag);
+ const h=s.hitch,hb=s.hub;
+ set("sHitch",h.bus?(h.bus===1?"K-Bus":"ISO-Bus")+", "+(h.pos===null?"position not available":fx(h.pos,1)+" %")+", in-work signal: "+["no","yes","error","not sent"][h.bits]+" → work switch "+(h.work?"on":"off"):"no message");
+ set("sHub",hb.on?hb.clients.map(c=>c.port+(c.on?": connected, "+c.in+" in / "+c.out+" out"+(c.lost?" / "+c.lost+" lost":""):": free")).join(" · ")+" · bus "+hb.busRx+" received"+(hb.rxLost?" ("+hb.rxLost+" lost)":"")+", "+hb.busTx+" sent"+(hb.stuck?" – nobody acknowledges on the ISO-Bus":""):"off");
  pill("aSeen",s.aog.seen?"connected":(s.aog.ago<0?"not heard yet":"silent, last "+ago(s.aog.ago)),s.aog.seen?"ok":"bad");
  set("aKmh",fx(s.aog.kmh,1)+" km/h");set("aGuid",(s.aog.guidance&1)?"on":"off");
  const g=s.gps;set("gMode",g.modeName);
@@ -440,7 +450,7 @@ function portsChanged(){return !!cfg&&portsOf().some((v,i)=>v!==cfg[PORT_KEYS[i]
 function portsSet(g,i,r){$("pGnss").value=String(g);$("pImu").value=String(i);$("pRadio").value=String(r);cfgDirty=true;brandUi();set("cMsg","");}
 function fillCfg(j){$("cBrand").value=String(j.brand);const m=j.gpsMode||1;$("cOut").value=m>=3?"p":"f";$("cBaud").value=(m===2||m===4)?"460800":"115200";
  if(j.gnssPort!==undefined){$("pGnss").value=String(j.gnssPort);$("pImu").value=String(j.imuPort);$("pRadio").value=String(j.radioPort);}
- $("cAtan").checked=j.claasLen>0;$("cLen").value=j.claasLen||2820;cfgDirty=false;claasUi();brandUi();}
+ $("cAtan").checked=j.claasLen>0;$("cLen").value=j.claasLen||2820;$("cHub").checked=!!j.canHub;$("cInWork").checked=!!j.hitchInWork;cfgDirty=false;claasUi();brandUi();}
 async function loadCfg(){try{const j=await getJ("/api/config");if(j.ok){cfg=j;if(!cfgDirty)fillCfg(j);}}catch(e){}}
 function brandUi(){const b=+$("cBrand").value;set("cBrandNote",BRAND_NOTE[b]||"");
  vis("cClaas",cfg?cfg.brand===0:false);
@@ -462,6 +472,13 @@ $("cSave").addEventListener("click",async()=>{
 function claasUi(){const L=+$("cLen").value,on=$("cAtan").checked;$("cLen").disabled=!on;
  set("cCpd",on&&L>=500?"In atan mode the AgOpenGPS counts per degree is not used, but Zero WAS is: set counts per degree to "+Math.round(1/(L*0.001*0.00025)/57.29578)+" so Zero WAS works. One count is then about 1/23° instead of 1/CPD, so the Proportional Gain may need a change.":"");}
 $("cAtan").addEventListener("change",claasUi);$("cLen").addEventListener("input",claasUi);
+$("cIsoSave").addEventListener("click",async()=>{
+ const hub=$("cHub").checked;
+ if(cfg&&hub!==!!cfg.canHub&&!confirm("Switch the ISO-Bus TCP hub "+(hub?"on":"off")+"?\n\nThe Teensy restarts (a few seconds)."))return;
+ try{const j=await post("/api/config","canHub="+(hub?1:0)+"&hitchInWork="+($("cInWork").checked?1:0));
+  if(!j.ok){set("cIsoMsg","Not saved: "+j.error,"note bad");return;}
+  set("cIsoMsg",j.restart?"Saved. The Teensy is restarting…":"Saved.","note ok");if(j.restart)waitingBoot=true;else loadCfg();
+ }catch(e){set("cIsoMsg","Cannot reach the module.","note bad");}});
 $("cClaasSave").addEventListener("click",async()=>{
  const on=$("cAtan").checked,L=Math.round(+$("cLen").value);
  if(on&&!(L>=500&&L<=10000)){set("cClaasMsg","Vehicle length: 500 – 10000 mm","note bad");return;}

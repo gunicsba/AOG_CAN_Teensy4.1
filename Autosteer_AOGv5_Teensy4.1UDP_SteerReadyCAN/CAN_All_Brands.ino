@@ -99,8 +99,10 @@ delay(500);
   ISO_Bus.begin();
   ISO_Bus.setBaudRate(250000);
   ISO_Bus.enableFIFO();
+  canHubBusBegin();          //Received by interrupt (zCanHub.ino)
 
-if (Brand >= 0 && Brand <= 9){
+//With the TCP hub on, the ISO-Bus is for its programs. The Fendt engage message is addressed to us, so claim there.
+if (Brand >= 0 && Brand <= 9 && (!canHubOn || Brand == 3)){
   CAN_message_t msgISO;
   if (Brand == 0) msgISO.id = 0x18EEFF1E;       //Claas
   else if (Brand == 1) msgISO.id = 0x18EEFF1C;  //Massey, Valtra, ETC
@@ -147,7 +149,7 @@ if (Brand == 5){
   }
 if (Brand == 2){
   K_Bus.setFIFOFilter(0, 0x14FF7706, EXT);  //CaseIH Engage Message
-  K_Bus.setFIFOFilter(1, 0x18FE4523, EXT);  //CaseIH Rear Hitch Infomation
+  K_Bus.setFIFOUserFilter(1, 0x00FE4500, 0x03FFFF00, EXT);  //Rear hitch status, PGN 65093 from any address (zHitch.ino)
   } 
   
   delay (300); 
@@ -753,7 +755,7 @@ void VBus_Receive()
 void ISO_Receive()
 {
     CAN_message_t ISOBusReceiveData;
-    if (ISO_Bus.read(ISOBusReceiveData)) 
+    for (uint8_t n = 0; n < 64 && canHubPop(ISOBusReceiveData); n++) 
     { 
       Time = millis();
       //Put code here to sort a message out from ISO-Bus if needed 
@@ -766,13 +768,7 @@ void ISO_Receive()
       j1939_decode(ISOBusReceiveData.id, &PGN, &priority, &srcaddr, &destaddr);
 
       //**Work Message**
-      if (PGN == 65093) //Rear hitch data
-      {
-        ISORearHitch = (ISOBusReceiveData.buf[0]); 
-        if(Brand != 7) pressureReading = ISORearHitch;
-        if (steerConfig.PressureSensor == 1 && ISORearHitch < steerConfig.PulseCountMax && Brand != 7) workCAN = 1; 
-        else workCAN = 0; 
-      }
+      if (hitchIsFrame(ISOBusReceiveData)) hitchReceive(2, ISOBusReceiveData);   //Rear hitch data (zHitch.ino)
   
       if (Brand == 3)
       {
@@ -901,13 +897,7 @@ void K_Receive()
             }
           }
 
-          if (KBusReceiveData.id == 0x18FE4523)
-          {
-            KBUSRearHitch = (KBusReceiveData.buf[0]); 
-            pressureReading = KBUSRearHitch;
-            if (steerConfig.PressureSensor == 1 && KBUSRearHitch < steerConfig.PulseCountMax) workCAN = 1; 
-            else workCAN = 0; 
-          }
+          if (hitchIsFrame(KBusReceiveData)) hitchReceive(1, KBusReceiveData);   //Rear hitch data (zHitch.ino)
       }
 
         if (ShowCANData == 1)

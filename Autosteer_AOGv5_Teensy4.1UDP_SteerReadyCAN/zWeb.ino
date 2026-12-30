@@ -346,7 +346,7 @@ static void apiStatus()
     j.i("brand", Brand);
     j.str("brandName", brandName(Brand));
     j.i("valve", steeringValveReady);
-    j.bo("ready", steeringValveReady == 20 || steeringValveReady == 16);
+    j.bo("ready", steeringValveReady == 20 || steeringValveReady == 16 || steeringValveReady == 0x50);
     j.bo("intend", intendToSteer);
     j.num("angle", steerAngleActual, 2);
     j.u("estCurve", estCurve);
@@ -412,6 +412,9 @@ static void apiStatus()
     j.bo("quiet", pvedWebQuiet);
     j.close();
 
+    hitchJson(j);                                // work switch from the hitch (zHitch.ino)
+    canHubJson(j);                               // ISO-Bus over TCP (zCanHub.ino)
+
     j.obj("web");
     j.u("req", webReqN);
     j.u("err", webErrN);
@@ -457,13 +460,16 @@ static void apiConfigGet()
     j.i("gnssPort", portGnss);
     j.i("imuPort", portImu);
     j.i("radioPort", portRadio);
+    j.bo("canHub", canHubOn);
+    j.bo("hitchInWork", hitchInWorkMode);
     j.raw("}");
     webReplyJson(200, webBuf);
 }
 
 // brand (0-9) and gpsMode (1-4): saved in the EEPROM (70, 72) and the Teensy restarts, as the service tool
 // does. claasLen (0 = linear, 500-10000 mm = atan mode, EEPROM 76): taken at once, no restart. gnssPort, imuPort,
-// radioPort (board setup, zBoard.ino, EEPROM 200-203): saved, and the Teensy restarts.
+// radioPort (board setup, zBoard.ino, EEPROM 200-203): saved, and the Teensy restarts. canHub (0 / 1, zCanHub.ino):
+// the same. hitchInWork (0 / 1, zHitch.ino): taken at once.
 static void apiConfigPost(const char* body)
 {
     long brand, mode, len;
@@ -477,7 +483,10 @@ static void apiConfigPost(const char* body)
     const char* portWhy = boardPortsCheck((uint8_t)pg, (uint8_t)pi, (uint8_t)pr);
     if (portWhy) { webReplyError(400, portWhy); return; }
     const bool portsChanged = pg != portGnss || pi != portImu || pr != portRadio;
-    const bool restart = brand != Brand || mode != gpsMode || portsChanged;
+    long hub, inWork;
+    if (!formNum(body, "canHub", canHubOn, 0, 1, hub) || !formNum(body, "hitchInWork", hitchInWorkMode, 0, 1, inWork))
+                                                            { webReplyError(400, "canHub, hitchInWork: 0 or 1"); return; }
+    const bool restart = brand != Brand || mode != gpsMode || portsChanged || (hub == 1) != canHubOn;
     if (restart && webEngaged()) { webReplyError(409, "autosteer is engaged - disengage it first"); return; }
     if (len != claasVehicleLength)
     {
@@ -485,8 +494,14 @@ static void apiConfigPost(const char* body)
         if (len) webLog("[web] Claas angle: atan mode, vehicle length %ld mm (must match PVED 65112)", len);
         else     webLog("[web] Claas angle: linear, AOG counts per degree");
     }
+    if ((inWork == 1) != hitchInWorkMode)
+    {
+        hitchSave(inWork == 1);
+        webLog("[web] hitch work switch: %s", inWork ? "the tractor's in-work signal" : "AgOpenGPS pressure threshold");
+    }
     if (restart)
     {
+        if ((hub == 1) != canHubOn) { canHubSave(hub == 1); webLog("[web] ISO-Bus TCP hub: %s", hub ? "on" : "off"); }
         EEPROM.update(70, (uint8_t)brand);
         EEPROM.update(72, (uint8_t)mode);
         if (portsChanged) boardPortsSave((uint8_t)pg, (uint8_t)pi, (uint8_t)pr);

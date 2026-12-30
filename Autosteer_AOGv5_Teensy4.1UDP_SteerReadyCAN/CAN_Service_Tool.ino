@@ -54,6 +54,7 @@ void Service_Tool (void)
   while (Service == 1) 
   {
       netPoll();                //Keep the network stack alive (it runs from loop() now, zNet.h)
+      canHubService();          //ISO-Bus over TCP (zCanHub.ino)
 
       if (Serial.available())   // Read Data From Serail Monitor 
       {    

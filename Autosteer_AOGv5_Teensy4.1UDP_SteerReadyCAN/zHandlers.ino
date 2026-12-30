@@ -122,7 +122,7 @@ void GGA_Handler() //Rec'd GGA
 
     static int GPS_1hz = 0;
 
-    if (sendGPStoISOBUS)
+    if (sendGPStoISOBUS && !canHubOn)
     {
         if (GPS_1hz > 9)
         {

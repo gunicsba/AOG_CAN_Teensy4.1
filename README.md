@@ -166,3 +166,21 @@ All other PVED proprietary frames (any priority or destination, e.g. the status 
    Note: 65080 / 65086 / 65083 scale the PVED's analogue input AD1. If 65104 = 4 the wheel angle sensor is on CAN (as on the Claas Arion, probably the 11-bit frame 0x105) and the PVED-CL manual lists no scaling parameters for it, so check first whether these three apply (compare `r105` with estCurve in a `D` capture). 65099 / 65100 and 65112 apply either way.
 4. Write them with `P65080=…`, `P65086=…`, `P65083=…`, then `P65099=…` / `P65100=…` (MaxWheelAngleLeft / Right in millidegrees, measured on the wheel that carries the WAS, e.g. 38500 = 38.5°), and `P65112=…` (VehicleLength = wheelbase in mm) if needed (PVED-CL Operation Manual 11025583, p. 105). Send `Y` after each one, then `C`. Power-cycle the PVED.
 5. Check the result with the steering diagnostics mode (`D`): estCurve should follow tan(δ)/L, and the angle in AOG should match the measured angles.
+
+## ISO-Bus over TCP (hub)
+
+Up to 3 programs can use the ISO-Bus (CAN2) through the Teensy's Ethernet, for example AgIsoVirtualTerminal and AOG-TaskController. Switch it on on the web page: *Tractor & GPS*, *ISO-Bus and hitch*. The Teensy restarts.
+
+- Connect each program with its CANlink driver to the Teensy's address, each on its own port: 30000, 30001 and 30002. A new connection on a port replaces the old one.
+- The programs hear the bus and each other. Only the ISO-Bus is reachable, never the steering valve bus or the K-Bus, and a program cannot engage the steering.
+- While the hub is on, the Teensy sends no GPS on the ISO-Bus.
+- There is no password: anyone on the network can send on the ISO-Bus.
+
+## Work switch from the rear hitch
+
+The firmware reads the ISO 11783-7 rear hitch status, PGN 65093 (0xFE45): from the ISO-Bus, and on CaseIH / New Holland also from the K-Bus.
+
+- **Threshold (default):** switch on the *pressure sensor* in AgOpenGPS. The work switch is on while the hitch is below its value (0-250, 0.4 % each).
+- **In-work signal:** switch it on on the web page to use the tractor's own in-work signal. If the tractor does not send it, the threshold is used.
+
+If the message stops for 2 seconds, the work switch goes off.
