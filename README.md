@@ -117,6 +117,7 @@ Every calibration frame sent and every calibration report received is logged raw
   - **Source address:** Danfoss says the start command "shall be sent from the MMI controller" (64005, default 252 = 0xFC); the diagnostics tool sends everything from 0xFD. The page lets you choose; which one the PVED accepts is not known yet.
   - **Requirements:** session open with the steering commands paused, tractor stopped, and the dead-band parameters read first, so "Restore originals" + Commit can undo the result.
   - **Danfoss preconditions:** WAS mapped and calibrated, SASA mapped, wheels straight, solid surface, no front load. Touching the steering wheel aborts.
+  - **Test plan and log findings:** see [NOTES.md](NOTES.md).
   - **Seen on a real PVED (Claas Arion):** CommitDataResponse `0F A7 02` (02 = succeeded) and GetCurrentModeResponse `0F AA 55` (calibration mode).
   - **Source of the frames:** the XIDs and payloads are not from Danfoss' PVED-CL Communication Protocol (11025584, not public). They come from the XID table of a third-party "PVED-CL Diagnostics" tool, which agrees with every XID already used here: A0-A3 parameters, A4/A5 RestoreDefaults, A6/A7 commit, A8 EnterCalibrationMode, A9/AA GetCurrentMode, AB StartStopStatus, AD SetSpoolPosition, B3-B5 error entries, B6/B7 auto-calibration.
 
