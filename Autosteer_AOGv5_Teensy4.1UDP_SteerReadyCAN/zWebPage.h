@@ -178,7 +178,7 @@ input[type=text]{font:inherit;font-family:var(--mono);padding:6px 8px;border:1px
 <div class="row"><button class="act" id="cSave" data-lock="e">Save and restart</button><button class="sec" id="cUndo">Undo changes</button><span id="cMsg" class="note"></span></div>
 <p class="note">The same settings as the serial service tool (S, then 0 – 9, f / F / p / P). They are kept in the EEPROM; the Teensy restarts to take them.</p>
 <div class="card" style="margin-top:12px"><h2>ISO-Bus and hitch</h2>
- <label class="opt"><input type="checkbox" id="cHub"><span>ISO-Bus over TCP for 3 programs<small>Ports 30000, 30001 and 30002, one program each (CANlink protocol, e.g. AgIsoVirtualTerminal and AOG-TaskController). The Teensy then sends no GPS on the ISO-Bus. No password: anyone on this network can send on the ISO-Bus. The Teensy restarts.</small></span></label>
+ <label class="opt"><input type="checkbox" id="cHub"><span>ISO-Bus over TCP for 3 programs<small>Ports 30000, 30001 and 30002 (CANlink protocol, e.g. AgIsoVirtualTerminal and AOG-TaskController). Give each program its own port: two programs on the same port keep disconnecting each other. The Teensy then sends no GPS on the ISO-Bus. No password: anyone on this network can send on the ISO-Bus. The Teensy restarts.</small></span></label>
  <label class="opt"><input type="checkbox" id="cInWork"><span>Work switch from the tractor's in-work signal<small>Rear hitch status message (PGN 65093). Off (default): AgOpenGPS pressure sensor setting, in work below its value.</small></span></label>
  <p class="note">Hitch: <span id="sHitch">–</span></p>
  <p class="note">Hub: <span id="sHub">–</span></p>
@@ -409,7 +409,7 @@ function render(s){
  vis("sDiagR",st.diag);
  const h=s.hitch,hb=s.hub;
  set("sHitch",h.bus?(h.bus===1?"K-Bus":"ISO-Bus")+", "+(h.pos===null?"position not available":fx(h.pos,1)+" %")+", in-work signal: "+["no","yes","error","not sent"][h.bits]+" → work switch "+(h.work?"on":"off"):"no message");
- set("sHub",hb.on?hb.clients.map(c=>c.port+(c.on?": connected, "+c.in+" in / "+c.out+" out"+(c.lost?" / "+c.lost+" lost":""):": free")).join(" · ")+" · bus "+hb.busRx+" received"+(hb.rxLost?" ("+hb.rxLost+" lost)":"")+", "+hb.busTx+" sent"+(hb.stuck?" – nobody acknowledges on the ISO-Bus":""):"off");
+ set("sHub",hb.on?hb.clients.map(c=>c.port+(c.on?": connected, "+c.in+" in / "+c.out+" out"+(c.lost?" / "+c.lost+" lost":""):": free")+(c.replaced>2?" (replaced "+c.replaced+" times – two programs on this port?)":"")).join(" · ")+" · bus "+hb.busRx+" received"+(hb.rxLost?" ("+hb.rxLost+" lost)":"")+", "+hb.busTx+" sent"+(hb.stuck?" – nobody acknowledges on the ISO-Bus":""):"off");
  pill("aSeen",s.aog.seen?"connected":(s.aog.ago<0?"not heard yet":"silent, last "+ago(s.aog.ago)),s.aog.seen?"ok":"bad");
  set("aKmh",fx(s.aog.kmh,1)+" km/h");set("aGuid",(s.aog.guidance&1)?"on":"off");
  const g=s.gps;set("gMode",g.modeName);

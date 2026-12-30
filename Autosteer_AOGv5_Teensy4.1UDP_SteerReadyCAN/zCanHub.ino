@@ -3,7 +3,8 @@
    SPDX-License-Identifier: GPL-3.0-or-later
 */
 // Off by default, switched on on the web page (Tractor & GPS), EEPROM 205. Ports 30000, 30001 and 30002, one
-// program per port. A new connection takes the place of the old one on its port (a program that reconnects).
+// program per port. A new connection takes the place of the old one on its port (a program that reconnects), so two
+// programs on the same port keep pushing each other out.
 // Protocol: Proemion's CANlink byte commands (https://docs.proemion.com/docs/byte_command/), as in
 // github.com/gunicsba/AgIsoAuxInputs and can-tcp-hub. AgIsoStack++ programs use it with the CANlink driver.
 //
@@ -239,7 +240,7 @@ static void hubAccept(uint8_t n, uint32_t now)
     HubClient &c = hubClient[n];
     EthernetClient s = hubServer[n].accept();
     if (!s) return;
-    hubClose(n, "replaced by a new connection");
+    if (c.on) { c.replaced++; hubClose(n, "replaced by a new connection, two programs on this port?"); }
     c.sock = s;
     c.on = true;
     c.sinceMs = now;
@@ -310,6 +311,7 @@ void canHubJson(Json &j)             // GET /api/status
         j.u("in", c.in);
         j.u("out", c.out);
         j.u("lost", c.lost);
+        j.u("replaced", c.replaced);
         j.close();
     }
     j.closeArr();

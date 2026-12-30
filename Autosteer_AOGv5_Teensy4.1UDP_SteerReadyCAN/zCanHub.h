@@ -29,6 +29,7 @@ struct HubClient
     uint8_t  claimReqs;                      // Requests for Address Claim sent since it connected
     uint32_t next;                           // its next frame in the log
     uint32_t in, out, lost;
+    uint32_t replaced;                       // connections that pushed out the one before, since start-up
     uint16_t rxLen, txLen, txSent;
     uint8_t  rx[1024], tx[1460];
 };

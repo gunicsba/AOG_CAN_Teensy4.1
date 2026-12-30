@@ -18,16 +18,65 @@ Deutz Warrior
 CAN1 = Pin CD Diagnostic connector
 CAN3 = Pin EF Diagnostic connector
 
+## Firmware download
+
+Download the `.hex` from the [releases](https://github.com/gunicsba/AOG_CAN_Teensy4.1/releases). Each release has its list of changes.
+
+One file works for every brand (0-9); the brand is chosen after flashing. The `.hex` files in this folder are older versions without the functions below.
+
+**v2026.12.30 has not been tested on a Teensy or a tractor yet.** Test it standing still first, and be ready to take over the steering.
+
+New in v2026.12.30:
+- [ISO-Bus over TCP](#iso-bus-over-tcp-hub) for up to 3 programs, off by default
+- [work switch from the rear hitch](#work-switch-from-the-rear-hitch), also from the tractor's own in-work signal
+- the [web page](#web-page) and the Claas tools
+- MF 5S: engage message, and steering no longer drops out when the valve reports state 0x50
+
+To install it, use Teensy Loader over USB. If the web page version already runs on the Teensy, you can also use the *Firmware* tab.
+
+## ISO-Bus over TCP (hub)
+
+Up to 3 programs can use the tractor's ISO-Bus (CAN2) through the Teensy's Ethernet, without a CAN adapter of their own. For example AgIsoVirtualTerminal and AOG-TaskController.
+
+**Switch it on:** web page, *Tractor & GPS*, *ISO-Bus and hitch*, then *Save*. The Teensy restarts. It is off by default.
+
+**Connect:** choose the CANlink driver in the program, and enter the Teensy's address and a port:
+
+| Program | Address (example) |
+|---|---|
+| first | `192.168.5.126:30000` |
+| second | `192.168.5.126:30001` |
+| third | `192.168.5.126:30002` |
+
+> **Give each program its own port.** A port takes one program, and a new connection pushes out the old one. Two programs on the same port keep disconnecting each other, over and over, if they reconnect by themselves. The web page shows how often this happened on a port.
+
+- The programs hear the bus and each other, also with nothing connected to the ISO-Bus.
+- Only the ISO-Bus is reachable, never the steering valve bus or the K-Bus. A program cannot engage the steering.
+- While the hub is on, the Teensy sends no GPS on the ISO-Bus.
+- The bit rate is always 250 kbit/s.
+- **There is no password:** anyone on the network can send on the ISO-Bus.
+
+If a program disappears without closing its connection, the others are not affected. It is disconnected once it has not taken any data for 10 seconds. If no device is left on the ISO-Bus, waiting frames are dropped after 250 ms, and the web page says that nobody acknowledges.
+
+## Work switch from the rear hitch
+
+The firmware reads the ISO 11783-7 rear hitch status, PGN 65093 (0xFE45), from the ISO-Bus. On CaseIH / New Holland it also reads it from the K-Bus, which is preferred while it is heard. It is not used with brand 7 (AgOpenGPS module).
+
+- **Threshold (default):** switch on the *pressure sensor* in AgOpenGPS. The work switch is on while the hitch position is below its value (0-250, 0.4 % each, 0 = fully down).
+- **In-work signal:** switch it on on the web page, *Tractor & GPS*, *ISO-Bus and hitch*. The tractor then decides when the hitch is in work, and the AgOpenGPS pressure sensor setting is not needed. If the tractor does not send the signal, the threshold is used.
+
+If the message stops for 2 seconds, the hitch no longer switches the work switch on. The web page shows the bus, the position and the in-work signal.
+
 ## Web page
 
 The Teensy serves its own web page on port 80: `http://<subnet>.126/`, where the subnet is the one AgIO set (for example `http://192.168.5.126/`). The address is also printed on USB serial at start-up. There is no password: anyone on the module's network can open it.
 
-**First install:** flash the `.hex` over USB with Teensy Loader as before. After that, updates can be done from the web page.
+**First install:** flash the `.hex` (see [Firmware download](#firmware-download)) over USB with Teensy Loader as before. After that, updates can be done from the web page.
 
 | Tab | What it does |
 |---|---|
 | Status | Steering (brand, valve state, wheel angle, curve, switches), AgOpenGPS connection, GPS data rate and fix (fix only in Panda mode), IMU, module (version, IP, CPU temperature) |
-| Tractor & GPS | Tractor brand (0-9) and GPS mode (Forwarding / Panda, 115200 / 460800), the same settings as the serial service tool (`S`, then `0`-`9`, `f` / `F` / `p` / `P`). Saved in the EEPROM (70, 72), and the Teensy restarts. For Claas, the wheel angle mode (linear or atan with vehicle length L, the same as service tool `V`, EEPROM 76, no restart). Board serial ports of the GNSS, the TM171 and the RTK radio (EEPROM 200-203, restart): this board GNSS Serial3 / IMU Serial5 / radio Serial7 (default), AiO v4.x GNSS Serial7 / IMU Serial5 / radio Serial3. Serial1, 2 and 4 are not offered (CAN2, the work switch and remote inputs, the engage LED) |
+| Tractor & GPS | Tractor brand (0-9) and GPS mode (Forwarding / Panda, 115200 / 460800), the same settings as the serial service tool (`S`, then `0`-`9`, `f` / `F` / `p` / `P`). Saved in the EEPROM (70, 72), and the Teensy restarts. For Claas, the wheel angle mode (linear or atan with vehicle length L, the same as service tool `V`, EEPROM 76, no restart). Board serial ports of the GNSS, the TM171 and the RTK radio (EEPROM 200-203, restart): this board GNSS Serial3 / IMU Serial5 / radio Serial7 (default), AiO v4.x GNSS Serial7 / IMU Serial5 / radio Serial3. Serial1, 2 and 4 are not offered (CAN2, the work switch and remote inputs, the engage LED). The ISO-Bus hub (EEPROM 205, the Teensy restarts) and the hitch work switch (EEPROM 206, no restart) |
 | IMU | TM171 settings and calibrations (below). A BNO08x has nothing to set. If both a BNO08x (I2C) and a TM171 (serial) are found at start-up, both keep running and a switch chooses which one gives roll / pitch / heading to AgOpenGPS (taken at once, autosteer off, saved in EEPROM 204). Without a choice the BNO08x is used first, as before |
 | PVED | Danfoss PVED-CL parameters: read, write, commit, the Claas hack, backup and restore, experimental valve auto-calibration, and the PVED's other frames (below) |
 | Firmware | Update from a `.hex` file (Arduino IDE: Sketch > Export Compiled Binary), and restart |
@@ -166,21 +215,3 @@ All other PVED proprietary frames (any priority or destination, e.g. the status 
    Note: 65080 / 65086 / 65083 scale the PVED's analogue input AD1. If 65104 = 4 the wheel angle sensor is on CAN (as on the Claas Arion, probably the 11-bit frame 0x105) and the PVED-CL manual lists no scaling parameters for it, so check first whether these three apply (compare `r105` with estCurve in a `D` capture). 65099 / 65100 and 65112 apply either way.
 4. Write them with `P65080=…`, `P65086=…`, `P65083=…`, then `P65099=…` / `P65100=…` (MaxWheelAngleLeft / Right in millidegrees, measured on the wheel that carries the WAS, e.g. 38500 = 38.5°), and `P65112=…` (VehicleLength = wheelbase in mm) if needed (PVED-CL Operation Manual 11025583, p. 105). Send `Y` after each one, then `C`. Power-cycle the PVED.
 5. Check the result with the steering diagnostics mode (`D`): estCurve should follow tan(δ)/L, and the angle in AOG should match the measured angles.
-
-## ISO-Bus over TCP (hub)
-
-Up to 3 programs can use the ISO-Bus (CAN2) through the Teensy's Ethernet, for example AgIsoVirtualTerminal and AOG-TaskController. Switch it on on the web page: *Tractor & GPS*, *ISO-Bus and hitch*. The Teensy restarts.
-
-- Connect each program with its CANlink driver to the Teensy's address, each on its own port: 30000, 30001 and 30002. A new connection on a port replaces the old one.
-- The programs hear the bus and each other. Only the ISO-Bus is reachable, never the steering valve bus or the K-Bus, and a program cannot engage the steering.
-- While the hub is on, the Teensy sends no GPS on the ISO-Bus.
-- There is no password: anyone on the network can send on the ISO-Bus.
-
-## Work switch from the rear hitch
-
-The firmware reads the ISO 11783-7 rear hitch status, PGN 65093 (0xFE45): from the ISO-Bus, and on CaseIH / New Holland also from the K-Bus.
-
-- **Threshold (default):** switch on the *pressure sensor* in AgOpenGPS. The work switch is on while the hitch is below its value (0-250, 0.4 % each).
-- **In-work signal:** switch it on on the web page to use the tractor's own in-work signal. If the tractor does not send it, the threshold is used.
-
-If the message stops for 2 seconds, the work switch goes off.

@@ -49,7 +49,7 @@
 
 //----------------------------------------------------------
 
-String inoVersion = ("\r\nAgOpenGPS Tony UDP CANBUS Ver 02.11.2026 web");
+String inoVersion = ("\r\nAgOpenGPS Tony UDP CANBUS Ver 30.12.2026 web, ISO-Bus hub");
 
   ////////////////// User Settings /////////////////////////  
 
