@@ -139,7 +139,7 @@ elapsedMillis tempChecker;
 
 //----Teensy 4.1 CANBus--Start---------------------
 
-#include <FlexCAN_T4.h>
+#include "src/FlexCAN_T4/FlexCAN_T4.h"   //patched copy: AgIsoStack++ transmit order / race fix (src/FlexCAN_T4/README_AOG.md)
 FlexCAN_T4<CAN1, RX_SIZE_256, TX_SIZE_256> K_Bus;    //Tractor / Control Bus
 FlexCAN_T4<CAN2, RX_SIZE_256, TX_SIZE_256> ISO_Bus;  //ISO Bus
 FlexCAN_T4<CAN3, RX_SIZE_256, TX_SIZE_256> V_Bus;    //Steering Valve Bus
@@ -161,6 +161,7 @@ uint8_t ISORearHitch = 250;     //Variable for hitch height from ISOBUS (0-250 *
 uint8_t KBUSRearHitch = 250;    //Variable for hitch height from KBUS (0-250 *0.4 = 0-100%) - CaseIH tractor bus
 boolean Service = 0;            //Variable for Danfoss Service Tool Mode
 boolean ShowCANData = 0;        //Variable for Showing CAN Data
+bool canDumpOn = false;         //CAN dump on the serial monitor, 'C' (zCanDump.ino)
 boolean steerDiagOn = 0;        //Steering diagnostics CSV mode (Claas, SteerDiag page)
 
 boolean goDown = false, endDown = false , bitState = false, bitStateOld = false;  //CAN Hitch Control
@@ -541,6 +542,7 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
       else if (Brand == 7) Serial.println("Brand = AgOpenGPS (Set Via Service Tool)");
       else if (Brand == 8) Serial.println("Brand = Cat MT Late (Set Via Service Tool)");
       else if (Brand == 9) Serial.println("Brand = Cat MT Early (Set Via Service Tool)");
+      else if (Brand == 10) Serial.println("Brand = New Holland 2026 gateway (Set Via Service Tool)");
       else Serial.println("No Tractor Brand Set, Set Via Service Tool");
       if (Brand == 0) printClaasVehicleLength();
 
@@ -551,7 +553,7 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
       else if (gpsMode == 4) Serial.println("Panda Mode @ 460800 (Set Via Service Tool)");
       else Serial.println("No GPS mode selected - Set Via Service Tool");
 
-      delay (3000);
+      if (Brand != 10) delay (3000);   //Gateway: get the tractor <-> valve bridge up as soon as possible
       CAN_setup();   //Run the Setup void (CAN page)
 
     //----Teensy 4.1 CANBus--End---------------------
@@ -762,6 +764,7 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
       VBus_Receive();
       ISO_Receive();
       K_Receive();
+      canDumpPoll();
 
     if ((millis()) > relayTime){
     digitalWrite(engageLED,LOW);
@@ -782,6 +785,8 @@ boolean intendToSteer = 0;        //Do We Intend to Steer?
           Service_Tool();
         }
         else if ( b == 'D') steerDiagToggle();  //Steering diagnostics CSV on/off
+        else if ( b == 'C') canDumpToggle();    //CAN dump on/off (zCanDump.ino)
+        else if ( b == 'T') canPrintStats();    //CAN statistics
         else if (steerDiagOn) steerDiagKey(b);  //Diag marker keys
       }
 

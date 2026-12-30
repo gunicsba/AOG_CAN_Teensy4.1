@@ -154,6 +154,7 @@ static const char* brandName(uint8_t b)
         case 7: return "AgOpenGPS";
         case 8: return "Cat MT Late";
         case 9: return "Cat MT Early";
+        case 10: return "New Holland 2026 gateway";
         default: return "not set";
     }
 }
@@ -461,13 +462,13 @@ static void apiConfigGet()
     webReplyJson(200, webBuf);
 }
 
-// brand (0-9) and gpsMode (1-4): saved in the EEPROM (70, 72) and the Teensy restarts, as the service tool
+// brand (0-10) and gpsMode (1-4): saved in the EEPROM (70, 72) and the Teensy restarts, as the service tool
 // does. claasLen (0 = linear, 500-10000 mm = atan mode, EEPROM 76): taken at once, no restart. gnssPort, imuPort,
 // radioPort (board setup, zBoard.ino, EEPROM 200-203): saved, and the Teensy restarts.
 static void apiConfigPost(const char* body)
 {
     long brand, mode, len;
-    if (!formNum(body, "brand", Brand, 0, 9, brand))        { webReplyError(400, "invalid brand"); return; }
+    if (!formNum(body, "brand", Brand, 0, 10, brand))        { webReplyError(400, "invalid brand"); return; }
     if (!formNum(body, "gpsMode", gpsMode, 1, 4, mode))     { webReplyError(400, "invalid GPS mode"); return; }
     if (!formNum(body, "claasLen", claasVehicleLength, 0, 10000, len) || (len != 0 && len < 500))
                                                             { webReplyError(400, "vehicle length: 0 (linear) or 500 - 10000 mm"); return; }

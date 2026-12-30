@@ -243,6 +243,7 @@ bool pvedWebStart(bool quiet, bool engaged, const char** why)
         pvedWebQuiet = quiet;
         return true;
     }
+    if (Brand == 10) { *why = "not with the New Holland 2026 gateway: it would change the V-Bus filters the gateway needs"; return false; }
     if (engaged)     { *why = "autosteer is engaged - disengage it first"; return false; }
     if (steerDiagOn) { *why = "the steering diagnostics CSV is on (USB serial D) - switch it off first"; return false; }
     if (!V_Bus.setFIFOUserFilter(PVED_FILTER_SLOT, 0x00EF0013, 0x00FF00FF, EXT) ||

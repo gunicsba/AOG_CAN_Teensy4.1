@@ -158,7 +158,8 @@ input[type=text]{font:inherit;font-family:var(--mono);padding:6px 8px;border:1px
   <label class="opt"><span>Brand<small>Which CAN messages the Teensy uses to steer.</small></span><select id="cBrand">
    <option value="0">0 – Claas</option><option value="1">1 – Valtra / Massey / McCormick / Deutz</option><option value="2">2 – CaseIH / New Holland</option>
    <option value="3">3 – Fendt SCR, S4, Gen6</option><option value="4">4 – JCB</option><option value="5">5 – FendtOne</option><option value="6">6 – Lindner</option>
-   <option value="7">7 – AgOpenGPS (CAN / PWM module)</option><option value="8">8 – Cat MT (late)</option><option value="9">9 – Cat MT (early)</option></select></label>
+   <option value="7">7 – AgOpenGPS (CAN / PWM module)</option><option value="8">8 – Cat MT (late)</option><option value="9">9 – Cat MT (early)</option>
+   <option value="10">10 – New Holland 2026 (gateway)</option></select></label>
   <p class="note" id="cBrandNote"></p>
  </div>
  <div class="card"><h2>GPS receiver</h2>
@@ -431,7 +432,8 @@ async function pollStatus(){
 // ---- Tractor & GPS (the serial service tool's settings)
 const BRAND_NOTE={0:"Claas: the PVED parameter 64007 (set point controller address) must be 30, set with the serial service tool (S, then Z, W, C). Engage with the steer button or from the tablet.",
  1:"Standard Danfoss ISO messages (navigation controller 0x1C).",3:"Needs the 3rd party steering unlock (ACP0595080) on the tractor.",5:"FendtOne: K-Bus at 500 kbit/s.",
- 7:"For the AgOpenGPS remote CAN / PWM steering module.",8:"Cat MT (late models).",9:"Cat MT (early models)."};
+ 7:"For the AgOpenGPS remote CAN / PWM steering module.",8:"Cat MT (late models).",9:"Cat MT (early models).",
+ 10:"Gateway: V_Bus (CAN3) to the tractor, ISO_Bus (CAN2) to the steering valve block. Step 1: every frame is passed both ways unchanged."};
 let cfg=null,cfgDirty=false;
 function gpsModeOf(){return ($("cOut").value==="p"?3:1)+($("cBaud").value==="460800"?1:0);}
 const PORT_IDS=["pGnss","pImu","pRadio"],PORT_KEYS=["gnssPort","imuPort","radioPort"];

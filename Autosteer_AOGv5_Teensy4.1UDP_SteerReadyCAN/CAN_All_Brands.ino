@@ -8,10 +8,17 @@
 //  5 = FendtOne - Same as Fendt but 500kbs K-Bus.
 //  6 = Lindner (F0/240 Navagation Controller, 13/19 Steering Controller)
 //  7 = AgOpenGPS - Remote CAN/PWM module (1C/28 Navagation Controller, 13/19 Steering Controller)
+//  8 = Cat MT Late, 9 = Cat MT Early
+// 10 = New Holland 2026 gateway: V_Bus (CAN3) = tractor, ISO_Bus (CAN2) = valve block, see zNH2026.ino
 
 //---Start Teensy CANBus Ports and Claim Addresses - If needed 
 
 void CAN_setup (void) {
+
+if (Brand == 10){          //New Holland 2026: the Teensy bridges the tractor and the valve block (zNH2026.ino)
+  nhGatewaySetup();
+  return;
+  }
 
 //V_Bus is CAN-3 and is the Steering BUS
   V_Bus.begin();
@@ -335,8 +342,11 @@ else if (Brand == 7){
 
 void VBus_Receive()
 {
+    if (Brand == 10) return;   //Gateway: the CAN interrupts take every frame (zNH2026.ino)
     CAN_message_t VBusReceiveData;
     if (V_Bus.read(VBusReceiveData)) {
+
+        if (canDumpOn) canDumpPrint(3, VBusReceiveData, micros());
 
         if (pvedWebOn && pvedWebRx(VBusReceiveData)) return;   //PVED service answers for the web page PVED tab (zPved.ino)
 
@@ -680,9 +690,11 @@ void VBus_Receive()
 //---Receive ISO_Bus message
 void ISO_Receive()
 {
+    if (Brand == 10) return;   //Gateway: the CAN interrupts take every frame (zNH2026.ino)
     CAN_message_t ISOBusReceiveData;
     if (ISO_Bus.read(ISOBusReceiveData)) 
     { 
+      if (canDumpOn) canDumpPrint(2, ISOBusReceiveData, micros());
       Time = millis();
       //Put code here to sort a message out from ISO-Bus if needed 
   
@@ -750,6 +762,7 @@ void K_Receive()
 {
     CAN_message_t KBusReceiveData;
     if (K_Bus.read(KBusReceiveData)) { 
+      if (canDumpOn) canDumpPrint(1, KBusReceiveData, micros());
       //Put code here to sort a message out from K-Bus if needed 
       if (Brand == 1)
       {

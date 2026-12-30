@@ -54,6 +54,7 @@ void Service_Tool (void)
   while (Service == 1) 
   {
       netPoll();                //Keep the network stack alive (it runs from loop() now, zNet.h)
+      canDumpPoll();            //CAN dump lines captured by the gateway interrupts (zCanDump.ino)
 
       if (Serial.available())   // Read Data From Serail Monitor 
       {    
@@ -70,7 +71,17 @@ void Service_Tool (void)
         else if ( b == '7') AgOpenGPS();
         else if ( b == '8') CatMT();
         else if ( b == '9') CatMT_Early();
+        else if ( b == 'N') NH2026();
         else if ( b == 'R') ReadCAN();
+        else if ( b == 'C') canDumpToggle();
+        else if ( b == 'T') canPrintStats();
+        else if ( b == 'B')                       //Wiring test: CAN2 (ISO_Bus) bit rate until restart, B<kbit/s> e.g. B500
+        {
+          char arg[16];
+          size_t n = Serial.readBytesUntil('\n', arg, sizeof(arg) - 1);
+          arg[n] = 0;
+          canSetIsoBaud(strtoul(arg, NULL, 10));
+        }
         else if ( b == 'S') StopCAN();
         else if ( b == 'Z') setupPVED();
         else if ( b == 'V')                       //Claas angle mode: V0 linear counts/deg, V<mm> atan(L x kappa), L = PVED 65112
@@ -138,8 +149,12 @@ void Help(){
   Serial.println("7 = Set Brand as AgOpenGPS");
   Serial.println("8 = Set Brand as Cat MT Late");
   Serial.println("9 = Set Brand as Cat MT Early");
+  Serial.println("N = Set Brand as New Holland 2026 gateway (V_Bus/CAN3 = tractor, ISO_Bus/CAN2 = valve block)");
   Serial.println("R = Show CAN Data");
   Serial.println("S = Stop Data");
+  Serial.println("C = CAN dump on/off (candump log format, also outside the service tool)");
+  Serial.println("T = CAN statistics (bus error state, gateway frame counts)");
+  Serial.println("B<kbit/s> = CAN2 (ISO_Bus) bit rate until restart, wiring test: B125, B250, B500, B1000");
   Serial.println("Z = Danfoss PVED parameter setup");
   Serial.println("D = Steering diagnostics CSV on/off (Claas, exits service tool, read only)");
   Serial.println("V = Claas angle mode: V0 = linear AOG counts per degree, V<mm> = atan(L x curvature), L = PVED 65112");
@@ -242,6 +257,15 @@ void CatMT_Early() {
     Serial.println(" ");
 }
 //**************************************************************************************
+void NH2026() {
+    EEPROM.update(70, 10);
+    Brand = EEPROM.read(70);
+    Serial.println("Brand Set New Holland 2026 gateway, Restarting Teensy");
+    delay(1000);
+    SCB_AIRCR = 0x05FA0004; //Teensy Reset
+    Serial.println(" ");
+}
+//**************************************************************************************
 void ReadCAN(){
 ShowCANData = 1;
   Serial.println("CAN Data ON, Send X To Exit Service Tool");
@@ -287,6 +311,7 @@ void gpsModeFour() {
 }
 //**************************************************************************************
 void setupPVED() {
+    if (Brand == 10) { Serial.println("Not with the New Holland 2026 gateway: it would change the V-Bus filters the gateway needs"); return; }
     elapsedMillis parameterCheckTimer;
     static bool configPVED = true;
     static bool showMessage = false;
